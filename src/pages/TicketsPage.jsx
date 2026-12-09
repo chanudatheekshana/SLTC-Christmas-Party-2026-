@@ -20,20 +20,16 @@ export function TicketsPage() {
     TICKET_TIERS.find((t) => t.id === initialTierId)?.id || TICKET_TIERS[0].id;
 
   const [selectedTierId, setSelectedTierId] = useState(defaultTier);
-  const [quantity, setQuantity] = useState(1);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
   const [slipFile, setSlipFile] = useState(null);
   const [copiedAccount, setCopiedAccount] = useState(false);
 
   const [status, setStatus] = useState('idle'); // idle | loading | success | error
   const [feedback, setFeedback] = useState('');
-  const [bookingRef, setBookingRef] = useState('');
 
   const activeTier =
     TICKET_TIERS.find((t) => t.id === selectedTierId) || TICKET_TIERS[0];
-  const totalAmount = activeTier.price * quantity;
 
   const handleCopyAccount = async () => {
     try {
@@ -66,9 +62,9 @@ export function TicketsPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!fullName.trim() || !email.trim() || !phone.trim()) {
+    if (!fullName.trim() || !email.trim()) {
       setStatus('error');
-      setFeedback('Please enter your full name, email address, and phone number.');
+      setFeedback('Please enter your full name and email address.');
       return;
     }
 
@@ -78,26 +74,26 @@ export function TicketsPage() {
       return;
     }
 
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setStatus('error');
+      setFeedback('Please enter a valid email address.');
+      return;
+    }
+
     setStatus('loading');
     setFeedback('');
 
     try {
-      const result = await submitBooking({
-        ticketId: activeTier.id,
-        ticketName: activeTier.name,
-        unitPrice: activeTier.price,
-        quantity,
-        totalAmount,
-        fullName,
+      await submitBooking({
+        ticketType: activeTier.id,
+        name: fullName,
         email,
-        phone,
-        slipFile,
+        slip: slipFile,
       });
 
       setStatus('success');
-      setBookingRef(result.referenceId || '');
       setFeedback(
-        result.message || 'Your ticket booking has been submitted successfully.'
+        `We've got your details, ${fullName.trim()}. Your ${activeTier.name} confirmation will be sent to ${email.trim()} once your slip is verified.`
       );
     } catch (err) {
       setStatus('error');
@@ -110,12 +106,9 @@ export function TicketsPage() {
   const resetForm = () => {
     setFullName('');
     setEmail('');
-    setPhone('');
     setSlipFile(null);
-    setQuantity(1);
     setStatus('idle');
     setFeedback('');
-    setBookingRef('');
   };
 
   return (
@@ -131,7 +124,7 @@ export function TicketsPage() {
             <span className="line-gradient">Christmas Party Ticket</span>
           </h1>
           <p className="section-lead">
-            Pick your ticket category, transfer the total to the official bank account, and upload your slip to confirm.
+            Pick your ticket category, transfer the amount to the official bank account, and upload your slip to confirm.
           </p>
         </div>
 
@@ -185,32 +178,6 @@ export function TicketsPage() {
                     </button>
                   );
                 })}
-              </div>
-
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '14px', padding: '12px 16px', borderRadius: '14px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border)' }}>
-                <label htmlFor="ticket-qty" style={{ fontSize: '0.9rem', fontWeight: 600 }}>
-                  Quantity
-                </label>
-                <select
-                  id="ticket-qty"
-                  value={quantity}
-                  onChange={(e) => setQuantity(Number(e.target.value))}
-                  style={{
-                    background: '#081226',
-                    color: 'var(--text)',
-                    border: '1px solid var(--border-strong)',
-                    borderRadius: '10px',
-                    padding: '6px 12px',
-                    fontFamily: 'inherit',
-                    fontWeight: 600,
-                  }}
-                >
-                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
-                    <option key={num} value={num}>
-                      {num} {num === 1 ? 'Ticket' : 'Tickets'}
-                    </option>
-                  ))}
-                </select>
               </div>
             </div>
 
@@ -277,10 +244,10 @@ export function TicketsPage() {
               </span>
               <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
                 <span style={{ fontSize: 'clamp(1.75rem, 3.5vw, 2.35rem)', fontWeight: 800 }}>
-                  {activeTier.currency} {totalAmount.toLocaleString()}
+                  {activeTier.currency} {activeTier.price.toLocaleString()}
                 </span>
                 <span style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>
-                  {quantity} × {activeTier.name}
+                  {activeTier.name}
                 </span>
               </div>
             </div>
@@ -290,7 +257,7 @@ export function TicketsPage() {
                 <CheckCircleIcon size={20} style={{ color: 'var(--cyan)', flexShrink: 0, marginTop: '2px' }} />
                 <div>
                   <strong style={{ display: 'block', marginBottom: '4px' }}>
-                    Booking Received {bookingRef ? `(${bookingRef})` : ''}
+                    Booking Received
                   </strong>
                   <span>{feedback}</span>
                   <div style={{ marginTop: '12px' }}>
@@ -317,113 +284,98 @@ export function TicketsPage() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} noValidate>
-              <div className="form-field">
-                <label htmlFor="fullName" className="form-label">
-                  Full Name
-                </label>
-                <input
-                  id="fullName"
-                  name="fullName"
-                  type="text"
-                  required
-                  className="form-input"
-                  placeholder="Enter your full name"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  disabled={status === 'loading'}
-                />
-              </div>
-
-              <div className="form-field">
-                <label htmlFor="email" className="form-label">
-                  Email Address
-                </label>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  required
-                  className="form-input"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  disabled={status === 'loading'}
-                />
-              </div>
-
-              <div className="form-field">
-                <label htmlFor="phone" className="form-label">
-                  Phone Number (WhatsApp)
-                </label>
-                <input
-                  id="phone"
-                  name="phone"
-                  type="tel"
-                  required
-                  className="form-input"
-                  placeholder="+94 7X XXX XXXX"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  disabled={status === 'loading'}
-                />
-              </div>
-
-              <div className="form-field">
-                <span className="form-label">Payment Slip (Image or PDF)</span>
-                <label htmlFor="paymentSlip" className="upload-dropzone">
-                  <UploadIcon size={22} style={{ color: 'var(--cyan)' }} />
-                  {slipFile ? (
-                    <>
-                      <span style={{ fontWeight: 600, color: 'var(--text)' }}>{slipFile.name}</span>
-                      <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                        {(slipFile.size / 1024).toFixed(0)} KB • Click to replace
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span style={{ fontWeight: 600, fontSize: '0.94rem' }}>
-                        Click to upload payment slip
-                      </span>
-                      <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                        PNG, JPG, WebP or PDF up to 5 MB
-                      </span>
-                    </>
-                  )}
+            {status !== 'success' && (
+              <form onSubmit={handleSubmit} noValidate>
+                <div className="form-field">
+                  <label htmlFor="fullName" className="form-label">
+                    Full Name
+                  </label>
                   <input
-                    id="paymentSlip"
-                    name="paymentSlip"
-                    type="file"
-                    accept="image/*,.pdf"
-                    onChange={handleFileChange}
+                    id="fullName"
+                    name="fullName"
+                    type="text"
+                    required
+                    className="form-input"
+                    placeholder="Enter your full name"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
                     disabled={status === 'loading'}
-                    style={{ position: 'absolute', width: '1px', height: '1px', opacity: 0, pointerEvents: 'none' }}
                   />
-                </label>
-              </div>
+                </div>
 
-              <button
-                type="submit"
-                className="btn-pill btn-primary"
-                disabled={status === 'loading'}
-                style={{ width: '100%', paddingBlock: '15px', fontSize: '1rem' }}
-              >
-                <TicketIcon size={18} />
-                <span>{status === 'loading' ? 'Submitting Booking...' : 'Confirm Booking'}</span>
-              </button>
+                <div className="form-field">
+                  <label htmlFor="email" className="form-label">
+                    Email Address
+                  </label>
+                  <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    required
+                    className="form-input"
+                    placeholder="you@example.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    disabled={status === 'loading'}
+                  />
+                </div>
 
-              <p style={{ margin: '14px 0 0', textAlign: 'center', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-                Need help? Contact {EVENT_INFO.contact.name} at{' '}
-                <a href={EVENT_INFO.contact.phoneHref} style={{ color: 'var(--cyan)', textDecoration: 'underline' }}>
-                  {EVENT_INFO.contact.phoneDisplay}
-                </a>{' '}
-                or{' '}
-                <Link to="/" style={{ color: 'var(--text)', textDecoration: 'underline' }}>
-                  return to event overview
-                </Link>
-                .
-              </p>
-            </form>
+                <div className="form-field">
+                  <span className="form-label">Payment Slip (Image or PDF)</span>
+                  <label htmlFor="paymentSlip" className="upload-dropzone">
+                    <UploadIcon size={22} style={{ color: 'var(--cyan)' }} />
+                    {slipFile ? (
+                      <>
+                        <span style={{ fontWeight: 600, color: 'var(--text)' }}>{slipFile.name}</span>
+                        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                          {(slipFile.size / 1024).toFixed(0)} KB • Click to replace
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span style={{ fontWeight: 600, fontSize: '0.94rem' }}>
+                          Click to upload payment slip
+                        </span>
+                        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                          PNG, JPG, WebP or PDF up to 5 MB
+                        </span>
+                      </>
+                    )}
+                    <input
+                      id="paymentSlip"
+                      name="paymentSlip"
+                      type="file"
+                      accept="image/*,.pdf"
+                      onChange={handleFileChange}
+                      disabled={status === 'loading'}
+                      style={{ position: 'absolute', width: '1px', height: '1px', opacity: 0, pointerEvents: 'none' }}
+                    />
+                  </label>
+                </div>
+
+                <button
+                  type="submit"
+                  className="btn-pill btn-primary"
+                  disabled={status === 'loading'}
+                  style={{ width: '100%', paddingBlock: '15px', fontSize: '1rem' }}
+                >
+                  <TicketIcon size={18} />
+                  <span>{status === 'loading' ? 'Submitting Booking...' : 'Confirm Booking'}</span>
+                </button>
+
+                <p style={{ margin: '14px 0 0', textAlign: 'center', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+                  Need help? Contact {EVENT_INFO.contact.name} at{' '}
+                  <a href={EVENT_INFO.contact.phoneHref} style={{ color: 'var(--cyan)', textDecoration: 'underline' }}>
+                    {EVENT_INFO.contact.phoneDisplay}
+                  </a>{' '}
+                  or{' '}
+                  <Link to="/" style={{ color: 'var(--text)', textDecoration: 'underline' }}>
+                    return to event overview
+                  </Link>
+                  .
+                </p>
+              </form>
+            )}
           </div>
         </div>
       </div>
